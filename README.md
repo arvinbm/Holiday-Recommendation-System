@@ -1,100 +1,104 @@
-# CMPT-353 - Holiday-Recommendation-System
+# Holiday Recommendation System
 
-## Libraries required for the whole program
-|      | Libraries |
-|-----:|--------   |
-|     1| pandas    |
-|     2| pyspark   |
-|     3| random    |
-|     4| sklearn   |
-|     5| numpy     |
+A command-line tool that recommends US holiday destinations based on your weather preferences. Tell it your ideal season, temperature range, and precipitation levels — it trains a seasonal machine learning model on 25 years of historical weather data and suggests the three best-matching states, ranked by proximity to your location.
 
-# To run the project
-  * Use the following command line: python3 holiday_location_recommendation.py 01-Data-Cleaning/weather_final.csv
+Built for CMPT-353 (Computational Data Science) at Simon Fraser University.
 
+---
 
-## 01-Data Cleaning
-- 01-ghcn_extracter.py
-  * Codes Adapted from provided instructions in https://coursys.sfu.ca/2023fa-cmpt-353-d1/pages/WeatherData
-  * This is to extract the GHCN weather data from SFU cluster
-  * Output will be on 'ghcn-subset', you can scp them to your local or download in your computer
-  * Coursys page for WeatherData contains more instructions to run this
-  * ***To run in cluster:*** spark-submit 01-ghcn_extracter.py
-  * ***Output:*** ghcn-subset/ghcn/<32-part_json.gz files per 2 years extracted data>
+## How It Works
 
-- 02-open_cluster.py
-  * This is just to open one of the extracted json.gz from the previous output in the sfu cluster to check format before downloading them into your computer
-  * It is important to check the format of the extracted data to ensure you have the desired columns or year (just for our peace of mind)
-  * ***To run this on cluster:*** spark-submit 02-open_cluster.py <filepath/filename.json.gz>
-  * ***Output:*** To view some rows of the data in cluster
+**Data pipeline → Model training → CLI recommendation**
 
+1. **ETL Pipeline (SFU Spark Cluster):** Six scripts extract and clean 25 years (1997–2022) of GHCN weather data from SFU's compute cluster using PySpark. The pipeline produces `weather_final.csv` — monthly averages of max temp, min temp, precipitation, snowfall, and snow depth per US state.
 
-- 03-combine_json_parts.py
-  * Combine all the parts of extracted data from cluster since usually we have 32 json.gz zip files per 2 years extracted
-  * We are planning to extract GHCN Weather Data from 1997-2022 (extracting data per 2 years since it takes 5 minutes to get this 2-year data alone)
-  * Saved the 2-year file in a folder <year_range>/ghcn in personal computer to work on it
-  * Inside the ghcn is the 32-part json.gz file so it looks like this example: 2015-2016/ghcn/<32-parts json.gz>
-  * This program will read and combine all 32-part json.gz into 1 csv file ready for cleaning
-  * Check the uploaded folder 2015-2016 to sample run this. To run, make sure to save this script inside this folder. 
-  * The output 'combined_json_parts.csv' for this 2-year range is also in this folder for reference.
-  * ***To run in computer:*** python3 03-combine_json_parts.py (make sure this script is in the same folder path as the ghcn folder that contains the 32-part json.gz file)
-  * ***Output:*** combined_json_parts.csv 
+2. **Seasonal ML Models:** On each run, the app trains a `VotingClassifier` (Gaussian Naïve Bayes + linear SVM + Random Forest) on data filtered to the user's chosen season. Four separate models cover spring (Apr–Jun), summer (Jul–Sep), fall (Oct–Dec), and winter (Jan–Mar).
 
-- 04-clean_combined_json_gz.py
-  * To clean, pivot and drop empty cells in order to format the combined_json_parts.csv into our desired format
-  * The combined_json_parts.csv is the result of the previous step 03-combine_json_parts.py
-  * Each TMAX, TMIN, PRCP, SNOW, and SNWD should be pivoted for each month
-  * Check the uploaded folder 2015-2016 to sample run this. The 'combined_json_parts.csv' should be inside this folder.
-  * ***To run in computer:*** python3 04-clean_combined_json_gz.py (make sure this is on the same path as combined_json_parts.csv)
-  * ***Output:*** clean_output.csv
-  * Check 'clean_output.csv' in the folder 2015-2016 for reference
-  * Next thing we do is to rename clean_output.csv into the year range of that data file
-  * Example: 2015-2016.csv
-  * Save all of them into the folder 'combined_clean_data'
-  * This folder should contain all cleaned data from different year range and ready to be combined into 1 csv file
-  * Check the folder 'combined_clean_data' uploaded for reference
+3. **Recommendation + Distance Ranking:** Temperature values are randomized within the user's specified range to generate diverse predictions across states. Results are ranked by distance from the user's coordinates using the haversine formula, so the closest matching states surface first.
 
-- 05-combine_all_years.py
-  * To append all csv files from the folder 'combined_clean_data' since we extracted data every 2 years
-  * ***To run in computer:*** python3 05-combine_all_years.py (make sure this program is in the same path as the folder 'combined_clean_data')
-  * ***Output:*** 1 csv file 'combined_data.csv'
-  * Now, this csv will contain all data from 1997 to 2022 ready for final touch ups!
-  * Check the uploaded 'combined_data.csv' for reference
+---
 
-- 06-add_ghcn-states.py
-  * Finally, this step adds the ghcnd-states.txt into the 'combined_data.csv'
-  * We do this to add the column state_name into the corresponding state
-  * The 'ghcnd-states' is txt file from the GHCN website that contains the list of state code and corresponding state name
-  * We make final touch-ups and the data is ready for next steps!
-  * ***To run in computer:*** python3 06-add_ghcnd-states.py
-  * ***Output:***: 'weather_final.csv'
-  * Make sure this program is in the same path as the file 'combined_data.csv' and 'ghcnd-states.txt'
-  * Check the uploaded final output 'weather_final.csv' as well as the 'combined_data.csv' and 'ghcnd-states.txt' for reference
+## Setup
 
-## 02-distance_feature.py
-  * This program is an added feature for the project that involves recommending states based on their geographical proximity to a user's location
+**Requirements:** Python 3.9+, `pip`
 
-## 03-holiday_location_recommendation.py
-  * After extracting and cleaning the data from the computer cluster, data is read from 01-Data-Cleaning/weather-final.csvto make a recommendation for the user’s next holiday location.
+```bash
+git clone https://github.com/arvinbm/Holiday-Recommendation-System.git
+cd Holiday-Recommendation-System
 
-  * To do so, there is a Command Line Interface (CLI) which prompts the user for their desired season (spring, summer, fall, winter), temperature unit (celsius, fahrenheit), high temperature range, low temperature range, precipitation in mm, snowfall in mm, and snow depth in mm, user's location longitude, user's location latitude. All of these inputs are validated, and the user is asked to input a correct value if they provide an input that does not make sense (e.g., if the provided input is a string that is not convertible for a certain feature).
+pip install pandas scikit-learn numpy pyspark
+```
 
-  * The current user's location based on longitude and latitude is used to give the best recommendation based on the distance proximity between the user and the recommended location.
-  * After gathering the inputs from the user, one of four models (spring, summer, fall, winter) is trained based on the user’s desired season. In order to predict different states/provinces, the values for the maximum temperature and the minimum temperature given to the corresponding model are randomized. These random numbers for minimum and maximum temperatures are chosen from the range which the user has specified.
+---
 
-  * After predicting the state_name value, the user is informed of the three recommended states/provinces based on the provided answers.
+## Usage
 
-### Location feature
-  * This feature allows the program to sort recommendation results from closest distance to farthest distance to the user. As parameters, the following information was passed: state1, state2, state3, and the user's latitude/longitude. Using a helper function modified from the haversine formula, the feature function will return a dataframe of states ranked by their distance from the user.
+```bash
+python3 holiday_location_recommendation.py 01-Data-Cleaning/weather_final.csv
+```
 
-  
-  
-## Additional Notes:
+The CLI prompts for:
 
-- ghcn2014-2015 folder
-  * This is our initial reference for cleaning
+| Input | Description |
+|---|---|
+| Season | `spring`, `summer`, `fall`, or `winter` |
+| Temperature unit | `celsius` or `fahrenheit` |
+| High temp range | Min and max values for daily highs |
+| Low temp range | Min and max values for daily lows |
+| Precipitation | Desired monthly precipitation (mm) |
+| Snowfall | Desired monthly snowfall (mm) |
+| Snow depth | Desired monthly snow depth (mm) |
+| Latitude / Longitude | Your current location (used for distance ranking) |
 
-- state_location.csv
-  * This file is used for the distance_feature.py
-  
-  
+All inputs are validated — the CLI re-prompts on invalid entries.
+
+**Output:** Three recommended US states ranked nearest to farthest from your location.
+
+---
+
+## ETL Pipeline
+
+The `01-Data-Cleaning/` folder contains six scripts that build `weather_final.csv` from scratch. You only need to run these if you want to rebuild the dataset; the cleaned file is already included.
+
+| Script | What it does |
+|---|---|
+| `01-ghcn_extracter.py` | Extracts GHCN weather data from SFU Spark cluster (run with `spark-submit`) |
+| `02-open_cluster.py` | Inspects extracted `.json.gz` files on the cluster to verify format |
+| `03-combine_json_parts.py` | Merges 32-part `.json.gz` chunks (per 2-year range) into a single CSV |
+| `04-clean_combined_json_gz.py` | Cleans and pivots the combined CSV — one row per state per month |
+| `05-combine_all_years.py` | Concatenates all 2-year CSVs into `combined_data.csv` (1997–2022) |
+| `06-add_ghcn-states.py` | Joins state codes to state names, producing the final `weather_final.csv` |
+
+Data was extracted in 2-year increments (each extraction takes ~5 minutes on the cluster). The pipeline processes five weather features — `TMAX`, `TMIN`, `PRCP`, `SNOW`, `SNWD` — pivoted across 12 months per station.
+
+---
+
+## Project Structure
+
+```
+Holiday-Recommendation-System/
+├── holiday_location_recommendation.py   # Main entry point — CLI + model training + prediction
+├── distance_feature.py                  # Haversine distance ranking helper
+├── state_location.csv                   # Lat/lon coordinates for each US state
+├── final_report.pdf                     # Project report
+└── 01-Data-Cleaning/
+    ├── weather_final.csv                # Cleaned dataset (25 years, US states)
+    ├── 01-ghcn_extracter.py
+    ├── 02-open_cluster.py
+    ├── 03-combine_json_parts.py
+    ├── 04-clean_combined_json_gz.py
+    ├── 05-combine_all_years.py
+    └── 06-add_ghcnd-states.py
+```
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| Data extraction | Python, PySpark, SFU Spark cluster |
+| Data processing | pandas, NumPy |
+| Machine learning | scikit-learn — `VotingClassifier` (GaussianNB + SVC + RandomForestClassifier) |
+| Distance ranking | Haversine formula |
+| Dataset | NOAA GHCN (Global Historical Climatology Network), 1997–2022 |
